@@ -1,0 +1,13 @@
+{
+  "name": "Creative Template Builder",
+  "id": "creative-template-builder",
+  "api": "1.0.0",
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["http://localhost:8765"],
+    "reasoning": "Connect to the local creative bridge server during development to receive queued payloads and upload exported PNG files."
+  },
+  "editorType": ["figma"],
+  "main": "code.js",
+  "ui": "ui.html"
+}

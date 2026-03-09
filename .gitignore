@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.DS_Store
+.venv/
+node_modules/
+browser_automation/node_modules/
+browser_automation/output/
+browser_automation/.auth/
+browser_automation/.playwright/
+agent_reports/
+references/
+*.log

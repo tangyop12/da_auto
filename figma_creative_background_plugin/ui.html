@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Creative Template Builder</title>
+    <style>
+      body {
+        font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        margin: 0;
+        padding: 16px;
+        color: #1f2937;
+        background: #f7f7f4;
+      }
+      h1 {
+        font-size: 16px;
+        margin: 0 0 8px;
+      }
+      h2 {
+        font-size: 13px;
+        margin: 0 0 6px;
+      }
+      p, label, li {
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      textarea, input[type="text"] {
+        width: 100%;
+        box-sizing: border-box;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        padding: 10px;
+        font-size: 12px;
+        background: white;
+      }
+      textarea {
+        min-height: 180px;
+        resize: vertical;
+      }
+      .stack {
+        display: grid;
+        gap: 10px;
+      }
+      .panel {
+        background: white;
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        padding: 12px;
+      }
+      .row {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: 1fr 1fr;
+      }
+      .button-row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      button {
+        border: 0;
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .primary {
+        background: #111827;
+        color: white;
+      }
+      .secondary {
+        background: #e5e7eb;
+        color: #111827;
+      }
+      #log {
+        white-space: pre-wrap;
+        background: #111827;
+        color: #f9fafb;
+        min-height: 160px;
+        border-radius: 10px;
+        padding: 12px;
+      }
+      .status {
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="stack">
+      <div class="panel">
+        <h1>Creative Template Builder</h1>
+        <p>Bridge mode lets this plugin stay open on Figma and automatically apply creative payloads queued from the local workspace.</p>
+      </div>
+
+      <div class="panel stack">
+        <h2>Bridge Mode</h2>
+        <label>Bridge URL</label>
+        <input id="bridge-url" type="text" value="http://localhost:8765" />
+        <div class="button-row">
+          <button class="primary" id="start-bridge-button">Start Bridge</button>
+          <button class="secondary" id="stop-bridge-button">Stop Bridge</button>
+          <button class="secondary" id="capture-selection-button">Capture Selection</button>
+        </div>
+        <div class="status" id="bridge-status">Bridge idle</div>
+      </div>
+
+      <div class="panel stack">
+        <h2>Template Setup</h2>
+        <label>Template page name</label>
+        <input id="template-page" type="text" value="Steve 작업" />
+        <div class="row">
+          <div>
+            <label>Landscape template name</label>
+            <input id="landscape-template" type="text" value="template_landscape" />
+          </div>
+          <div>
+            <label>Square template name</label>
+            <input id="square-template" type="text" value="template_square" />
+          </div>
+        </div>
+        <label>Background target node name</label>
+        <input id="background-target" type="text" value="slot_bg_image" />
+        <p>Template sizes are fixed to <code>1200x628</code> and <code>1200x1200</code>. Visible copy layers are <code>slot_headline_1</code>, <code>slot_headline_2</code>, <code>slot_description_1</code>.</p>
+        <label><input id="replace-templates" type="checkbox" checked /> Replace existing templates with the same name</label>
+      </div>
+
+      <div class="button-row">
+        <button class="primary" id="bootstrap-button">Create Google Templates</button>
+      </div>
+
+      <div class="panel stack">
+        <h2>Apply Payload Manually</h2>
+        <label>Load <code>figma_payload.json</code></label>
+        <input id="payload-file" type="file" accept=".json,application/json" />
+        <label>Or paste payload JSON</label>
+        <textarea id="payload-text" placeholder='{"version":1,"entries":[...]}'></textarea>
+      </div>
+
+      <div class="panel stack">
+        <label>Output page name</label>
+        <input id="output-page" type="text" value="Generated Creatives" />
+        <label><input id="export-frames" type="checkbox" checked /> Export PNGs after applying</label>
+      </div>
+
+      <div class="button-row">
+        <button class="primary" id="apply-button">Apply Payload</button>
+        <button class="secondary" id="close-button">Close</button>
+      </div>
+
+      <div class="panel stack">
+        <label>Log</label>
+        <div id="log"></div>
+      </div>
+    </div>
+
+    <script>
+      const payloadText = document.getElementById("payload-text");
+      const payloadFile = document.getElementById("payload-file");
+      const templatePage = document.getElementById("template-page");
+      const landscapeTemplate = document.getElementById("landscape-template");
+      const squareTemplate = document.getElementById("square-template");
+      const backgroundTarget = document.getElementById("background-target");
+      const replaceTemplates = document.getElementById("replace-templates");
+      const outputPage = document.getElementById("output-page");
+      const exportFrames = document.getElementById("export-frames");
+      const bridgeUrlInput = document.getElementById("bridge-url");
+      const bridgeStatus = document.getElementById("bridge-status");
+      const logNode = document.getElementById("log");
+
+      let bridgeTimer = null;
+      let bridgeUrl = "";
+      let activeTask = null;
+      let applyFinished = false;
+      let expectedExports = 0;
+      let uploadedExports = 0;
+      let bridgePolling = false;
+
+      function log(message) {
+        logNode.textContent += `${message}\n`;
+        logNode.scrollTop = logNode.scrollHeight;
+      }
+
+      function setBridgeStatus(message) {
+        bridgeStatus.textContent = message;
+      }
+
+      function normalizeBridgeUrl(value) {
+        return value.trim().replace(/\/+$/, "");
+      }
+
+      function withDecodedImages(payload) {
+        const cloned = JSON.parse(JSON.stringify(payload));
+        (cloned.entries || []).forEach((entry) => {
+          (entry.frames || []).forEach((frame) => {
+            const background = frame.background_image || {};
+            if (!background.base64) {
+              return;
+            }
+            const binary = atob(background.base64);
+            const bytes = new Array(binary.length);
+            for (let index = 0; index < binary.length; index += 1) {
+              bytes[index] = binary.charCodeAt(index);
+            }
+            background.bytes = bytes;
+            delete background.base64;
+          });
+        });
+        return cloned;
+      }
+
+      function bytesToBase64(bytes) {
+        let binary = "";
+        const uint8 = new Uint8Array(bytes);
+        for (let index = 0; index < uint8.length; index += 1) {
+          binary += String.fromCharCode(uint8[index]);
+        }
+        return btoa(binary);
+      }
+
+      async function bridgeFetch(path, options = {}) {
+        const response = await fetch(`${bridgeUrl}${path}`, {
+          ...options,
+          headers: {
+            "Content-Type": "application/json",
+            ...(options.headers || {}),
+          },
+        });
+        return response;
+      }
+
+      function resetTaskState() {
+        activeTask = null;
+        applyFinished = false;
+        expectedExports = 0;
+        uploadedExports = 0;
+      }
+
+      async function markTaskFailed(message) {
+        if (!activeTask) {
+          return;
+        }
+        try {
+          await bridgeFetch(`/tasks/${activeTask.task_id}/failed`, {
+            method: "POST",
+            body: JSON.stringify({ error: message }),
+          });
+        } catch (error) {
+          log(`Bridge fail report error: ${error.message}`);
+        }
+        setBridgeStatus("Bridge waiting");
+        resetTaskState();
+      }
+
+      async function maybeCompleteTask() {
+        if (!activeTask || activeTask.type !== "apply_payload") {
+          return;
+        }
+        if (!applyFinished) {
+          return;
+        }
+        if (uploadedExports < expectedExports) {
+          return;
+        }
+        try {
+          await bridgeFetch(`/tasks/${activeTask.task_id}/completed`, {
+            method: "POST",
+            body: JSON.stringify({}),
+          });
+          log(`Task completed: ${activeTask.task_id}`);
+        } catch (error) {
+          log(`Bridge completion error: ${error.message}`);
+          return;
+        }
+        setBridgeStatus("Bridge waiting");
+        resetTaskState();
+      }
+
+      async function pollBridge() {
+        if (!bridgeUrl || bridgePolling || activeTask) {
+          return;
+        }
+        bridgePolling = true;
+        try {
+          const response = await bridgeFetch("/next-task", { method: "GET", headers: {} });
+          if (response.status === 204) {
+            setBridgeStatus("Bridge waiting");
+            return;
+          }
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          const task = await response.json();
+          activeTask = task;
+          applyFinished = false;
+          expectedExports = 0;
+          uploadedExports = 0;
+          setBridgeStatus(`Running ${task.type}: ${task.task_id}`);
+          log(`Received task ${task.task_id} (${task.type})`);
+
+          if (task.type === "bootstrap_templates") {
+            parent.postMessage(
+              {
+                pluginMessage: {
+                  type: "bootstrap-templates",
+                  templatePageName: task.template_page_name,
+                  landscapeTemplateName: task.landscape_template_name,
+                  squareTemplateName: task.square_template_name,
+                  backgroundTargetName: task.background_target_name,
+                  replaceExisting: Boolean(task.replace_existing),
+                },
+              },
+              "*"
+            );
+            return;
+          }
+
+          if (task.type === "apply_payload") {
+            const payload = withDecodedImages(task.payload);
+            expectedExports = task.export_frames
+              ? (payload.entries || []).reduce((count, entry) => count + ((entry.frames || []).length), 0)
+              : 0;
+            parent.postMessage(
+              {
+                pluginMessage: {
+                  type: "apply-payload",
+                  payload,
+                  templatePageName: task.template_page_name,
+                  outputPageName: task.output_page_name,
+                  exportFrames: Boolean(task.export_frames),
+                },
+              },
+              "*"
+            );
+            return;
+          }
+
+          throw new Error(`Unsupported task type: ${task.type}`);
+        } catch (error) {
+          log(`Bridge poll error: ${error.message}`);
+          setBridgeStatus("Bridge error");
+        } finally {
+          bridgePolling = false;
+        }
+      }
+
+      async function startBridge() {
+        bridgeUrl = normalizeBridgeUrl(bridgeUrlInput.value);
+        if (!bridgeUrl) {
+          log("Bridge URL is required.");
+          return;
+        }
+        try {
+          const response = await bridgeFetch("/health", { method: "GET", headers: {} });
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          setBridgeStatus("Bridge connected");
+          log(`Bridge connected: ${bridgeUrl}`);
+          if (bridgeTimer) {
+            clearInterval(bridgeTimer);
+          }
+          bridgeTimer = setInterval(() => {
+            pollBridge().catch((error) => {
+              log(`Bridge loop error: ${error.message}`);
+            });
+          }, 3000);
+          await pollBridge();
+        } catch (error) {
+          log(`Failed to connect bridge: ${error.message}`);
+          setBridgeStatus("Bridge idle");
+          bridgeUrl = "";
+        }
+      }
+
+      function stopBridge() {
+        if (bridgeTimer) {
+          clearInterval(bridgeTimer);
+          bridgeTimer = null;
+        }
+        bridgeUrl = "";
+        resetTaskState();
+        setBridgeStatus("Bridge idle");
+        log("Bridge stopped.");
+      }
+
+      payloadFile.addEventListener("change", async (event) => {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        payloadText.value = await file.text();
+        log(`Loaded payload file: ${file.name}`);
+      });
+
+      document.getElementById("start-bridge-button").addEventListener("click", () => {
+        startBridge().catch((error) => {
+          log(`Bridge start error: ${error.message}`);
+        });
+      });
+
+      document.getElementById("stop-bridge-button").addEventListener("click", () => {
+        stopBridge();
+      });
+
+      document.getElementById("capture-selection-button").addEventListener("click", () => {
+        parent.postMessage(
+          {
+            pluginMessage: {
+              type: "capture-selection",
+            },
+          },
+          "*"
+        );
+        log("Capturing selected references...");
+      });
+
+      document.getElementById("bootstrap-button").addEventListener("click", () => {
+        parent.postMessage(
+          {
+            pluginMessage: {
+              type: "bootstrap-templates",
+              templatePageName: templatePage.value.trim(),
+              landscapeTemplateName: landscapeTemplate.value.trim(),
+              squareTemplateName: squareTemplate.value.trim(),
+              backgroundTargetName: backgroundTarget.value.trim(),
+              replaceExisting: replaceTemplates.checked,
+            },
+          },
+          "*"
+        );
+        log("Creating Google-ready templates...");
+      });
+
+      document.getElementById("apply-button").addEventListener("click", () => {
+        try {
+          const payload = withDecodedImages(JSON.parse(payloadText.value));
+          parent.postMessage(
+            {
+              pluginMessage: {
+                type: "apply-payload",
+                payload,
+                templatePageName: templatePage.value.trim(),
+                outputPageName: outputPage.value.trim(),
+                exportFrames: exportFrames.checked,
+              },
+            },
+            "*"
+          );
+          log("Applying payload...");
+        } catch (error) {
+          log(`Invalid JSON: ${error.message}`);
+        }
+      });
+
+      document.getElementById("close-button").addEventListener("click", () => {
+        stopBridge();
+        parent.postMessage({ pluginMessage: { type: "close-plugin" } }, "*");
+      });
+
+      window.onmessage = async (event) => {
+        const message = event.data.pluginMessage;
+        if (!message) return;
+
+        if (message.type === "apply-error") {
+          log(`Error: ${message.message}`);
+          if (activeTask) {
+            await markTaskFailed(message.message);
+          }
+          return;
+        }
+
+        if (message.type === "bootstrap-complete") {
+          log(`Created ${message.createdFrames.length} template frame(s).`);
+          message.createdFrames.forEach((frame) => {
+            log(`- ${frame.name} (${Math.round(frame.width)}x${Math.round(frame.height)})`);
+          });
+          if (activeTask && activeTask.type === "bootstrap_templates") {
+            await bridgeFetch(`/tasks/${activeTask.task_id}/completed`, {
+              method: "POST",
+              body: JSON.stringify({}),
+            });
+            setBridgeStatus("Bridge waiting");
+            resetTaskState();
+          }
+          return;
+        }
+
+        if (message.type === "apply-complete") {
+          log(`Created ${message.createdFrames.length} frame(s).`);
+          message.createdFrames.forEach((frame) => {
+            log(`- ${frame.name}`);
+          });
+          if (activeTask && activeTask.type === "apply_payload") {
+            applyFinished = true;
+            await maybeCompleteTask();
+          }
+          return;
+        }
+
+        if (message.type === "download-export") {
+          if (activeTask && activeTask.type === "apply_payload" && bridgeUrl) {
+            try {
+              await bridgeFetch(`/tasks/${activeTask.task_id}/exports`, {
+                method: "POST",
+                body: JSON.stringify({
+                  filename: message.filename,
+                  base64: bytesToBase64(message.bytes),
+                }),
+              });
+              uploadedExports += 1;
+              log(`Uploaded ${message.filename} to bridge`);
+              await maybeCompleteTask();
+            } catch (error) {
+              log(`Export upload failed: ${error.message}`);
+              await markTaskFailed(`Export upload failed: ${error.message}`);
+            }
+            return;
+          }
+
+          const uint8 = new Uint8Array(message.bytes);
+          const blob = new Blob([uint8], { type: "image/png" });
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(blob);
+          link.download = message.filename;
+          link.click();
+          URL.revokeObjectURL(link.href);
+          log(`Downloaded ${message.filename}`);
+          return;
+        }
+
+        if (message.type === "selection-captured") {
+          if (!bridgeUrl) {
+            log("Bridge is not connected. Start Bridge first.");
+            return;
+          }
+          const payload = {
+            file_name: message.payload.fileName,
+            page_name: message.payload.pageName,
+            nodes: (message.payload.nodes || []).map((node) => ({
+              id: node.id,
+              name: node.name,
+              filename: node.filename,
+              image_base64: bytesToBase64(node.imageBytes),
+              metadata: node.metadata,
+            })),
+          };
+          bridgeFetch("/reference-captures", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          })
+            .then((response) => {
+              if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+              }
+              return response.json();
+            })
+            .then((data) => {
+              log(`Captured ${data.selection_count} reference frame(s): ${data.capture_id}`);
+            })
+            .catch((error) => {
+              log(`Reference capture failed: ${error.message}`);
+            });
+        }
+      };
+
+      window.addEventListener("load", () => {
+        startBridge().catch((error) => {
+          log(`Auto bridge start error: ${error.message}`);
+        });
+      });
+    </script>
+  </body>
+</html>

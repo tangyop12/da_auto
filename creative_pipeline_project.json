@@ -1,0 +1,38 @@
+{
+  "project_name": "Steve Figma Auto Creative",
+  "figma_file_url": "https://www.figma.com/design/Sh4GYeTQ0yYcPJlSJpvTJs/Steve-%EC%9E%91%EC%97%85?node-id=1-3&t=wm8nhfutMOOuIJxa-1",
+  "template_page_name": "Steve 작업",
+  "generated_output_page_name": "Generated Creatives",
+  "google_ads_image_specs": {
+    "landscape": {
+      "template_name": "template_landscape",
+      "width": 1200,
+      "height": 628,
+      "aspect_ratio": "1.91:1"
+    },
+    "square": {
+      "template_name": "template_square",
+      "width": 1200,
+      "height": 1200,
+      "aspect_ratio": "1:1"
+    }
+  },
+  "background_target_name": "slot_bg_image",
+  "visible_text_slots": [
+    "slot_headline_1",
+    "slot_headline_2",
+    "slot_description_1"
+  ],
+  "alternate_text_slots": [
+    "slot_headline_3",
+    "slot_headline_4",
+    "slot_headline_5",
+    "slot_description_2",
+    "slot_description_3",
+    "slot_description_4",
+    "slot_description_5"
+  ],
+  "default_campaign_settings": {
+    "asset_mode": "REPLACE"
+  }
+}

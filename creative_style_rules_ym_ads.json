@@ -1,0 +1,82 @@
+{
+  "source": {
+    "figma_file_name": "ㄴ  나스미디어 (24.01/22~)  🎨 YM 광고 & 외부행사",
+    "capture_count": 6,
+    "capture_root": "/Users/yanadoo/Desktop/4:4분기 UA 회고/agent_reports/figma_bridge/reference_captures"
+  },
+  "observed_formats": [
+    {
+      "size": "1200x1500",
+      "count": 3,
+      "notes": "Portrait-heavy acquisition creative with oversized headline area and bottom brand strip."
+    },
+    {
+      "size": "1200x1200",
+      "count": 2,
+      "notes": "Square performance creative with central focal object and condensed headline block."
+    },
+    {
+      "size": "768x1024",
+      "count": 1,
+      "notes": "Compact portrait variant with simplified layout."
+    }
+  ],
+  "layout_rules": {
+    "overall": [
+      "Use one dominant focal object or scene, not collage-heavy multi-panel composition.",
+      "Reserve a large copy zone in the upper or upper-left half.",
+      "Keep a branded footer or small logo anchor near the top-left or bottom strip.",
+      "Favor bold headline-first composition with supporting numeric or benefit modules."
+    ],
+    "background": [
+      "Use bright promotional backgrounds with strong contrast and clean separation from headline text.",
+      "Allow oversized objects, props, or reward cues to overlap the canvas edges.",
+      "Avoid low-energy flat lifestyle scenes unless a copy card adds enough visual tension."
+    ],
+    "copy_structure": [
+      "Headline is usually 2-3 lines and very large.",
+      "Secondary benefit chips, counters, or reward badges sit below or around the main headline.",
+      "Small logo or product identifier appears separately from the main headline."
+    ],
+    "shape_language": [
+      "Rounded rectangles, soft capsules, and circular reward shapes recur often.",
+      "Use stacked information modules instead of one long paragraph block."
+    ]
+  },
+  "visual_direction": {
+    "palette": [
+      "high-brightness mint/green brand tones",
+      "cream or light neutral support backgrounds",
+      "strong accent colors for urgency or rewards"
+    ],
+    "mood": [
+      "promotional",
+      "immediate benefit",
+      "high-energy",
+      "performance-marketing-first"
+    ],
+    "do_not_do": [
+      "generic empty stock-photo look",
+      "overly realistic muted photography without graphic support",
+      "tiny headline over a busy detailed photo",
+      "dark low-contrast scenes"
+    ]
+  },
+  "generation_bias": {
+    "preferred_subjects": [
+      "cash or reward cues",
+      "walking/reward activity scenes",
+      "oversized mobile lifestyle props",
+      "benefit-driven iconography"
+    ],
+    "composition_bias": [
+      "hero subject off-center",
+      "headline-safe negative space in top-left or upper center",
+      "single big story instead of many small scattered stories"
+    ]
+  },
+  "prompt_overrides": {
+    "background_style_append": "Bright Korean performance-ad visual language, bold promotional composition, oversized reward cues, strong clean headline-safe zone, high contrast, brand-green accents, acquisition creative look.",
+    "negative_append": "dull stock photo, weak composition, dark scene, editorial layout, tiny text area, cluttered collage"
+  }
+}

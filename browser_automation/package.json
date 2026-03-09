@@ -1,0 +1,14 @@
+{
+  "name": "browser-automation-tools",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Local Playwright CLI and Playwright MCP tooling for browser-driven creative generation.",
+  "scripts": {
+    "playwright": "playwright",
+    "playwright:install": "playwright install chromium"
+  },
+  "dependencies": {
+    "@playwright/mcp": "latest",
+    "playwright": "latest"
+  }
+}

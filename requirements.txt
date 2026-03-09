@@ -1,0 +1,4 @@
+Pillow>=10.0.0
+google-ads>=27.0.0
+numpy>=1.26.0
+tqdm>=4.66.0
